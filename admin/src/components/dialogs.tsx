@@ -100,12 +100,21 @@ export function DeleteUserDialog({ user, open, onClose, onDone }: { user: User; 
   const del = useDeleteUser()
   const toast = useToast()
   const data = impact.data
-  const erase = data?.mode === 'delete'
+
+  // Only mention entries that exist; nothing at all for an unused account.
+  const records = data
+    ? (() => {
+        const shifts = data.shiftsWorked + data.shiftsMissed
+        const parts = [shifts > 0 && `${plural(shifts, 'shift')} with timesheet entries`, data.documents > 0 && plural(data.documents, 'document')].filter(Boolean)
+        if (parts.length) return parts.join(' and ')
+        return data.mode === 'archive' ? 'existing records' : null
+      })()
+    : null
 
   const refusal: Record<NonNullable<DeletionImpact['blockedBy']>, string> = {
     CANNOT_DELETE_SELF: "You can't delete your own account.",
-    ALREADY_ARCHIVED: 'This user is already archived.',
-    USER_ON_SHIFT: `${user.fullName} is checked in right now. Check them out (or wait for the shift to end) before deleting.`,
+    ALREADY_ARCHIVED: 'This user is already deleted.',
+    USER_ON_SHIFT: `${user.fullName} is on shift right now. Check them out before deleting.`,
   }
 
   return (
@@ -125,13 +134,13 @@ export function DeleteUserDialog({ user, open, onClose, onDone }: { user: User; 
             onClick={() =>
               del.mutate(user.id, {
                 onSuccess: (res) => {
-                  toast.success(res.message)
+                  toast.success(`${user.fullName} deleted.`)
                   onDone(res.result)
                 },
               })
             }
           >
-            {erase ? 'Delete permanently' : 'Delete and archive'}
+            Delete
           </Button>
         </>
       }
@@ -144,40 +153,10 @@ export function DeleteUserDialog({ user, open, onClose, onDone }: { user: User; 
           </div>
         )}
         {data?.blockedBy && <p className="rounded-lg bg-amber-50 px-3 py-2 text-amber-800 ring-1 ring-inset ring-amber-200">{refusal[data.blockedBy]}</p>}
-        {data && !data.blockedBy && erase && (
+        {data && !data.blockedBy && (
           <>
-            <p>
-              {user.fullName} has no work history, so the account is <strong>erased completely</strong>
-              {data.documents > 0 ? `, including ${plural(data.documents, 'uploaded document')}` : ''}
-              {data.upcomingShifts > 0 ? ` and ${plural(data.upcomingShifts, 'upcoming shift')}` : ''}.
-            </p>
-            <p className="font-medium text-red-700">This can't be undone. Their phone number can be registered again.</p>
-          </>
-        )}
-        {data && !data.blockedBy && !erase && (
-          <>
-            <p>
-              {user.fullName} has history, so the account is <strong>archived</strong> rather than erased:
-            </p>
-            <ul className="list-disc space-y-1 pl-5">
-              <li>They're signed out now and can't sign in again.</li>
-              <li>They disappear from user lists, the roster and the live map.</li>
-              {data.upcomingShifts > 0 && <li>{plural(data.upcomingShifts, 'upcoming shift')} will be removed.</li>}
-              <li>
-                Kept for payroll and audit:{' '}
-                {[
-                  data.shiftsWorked > 0 && plural(data.shiftsWorked, 'worked shift'),
-                  data.shiftsMissed > 0 && plural(data.shiftsMissed, 'missed shift'),
-                  'timesheets and route history',
-                  data.documents > 0 && plural(data.documents, 'document'),
-                  data.actionsOnOthers > 0 && 'the record of their approvals and assignments',
-                ]
-                  .filter(Boolean)
-                  .join(', ')}
-                .
-              </li>
-            </ul>
-            <p className="text-slate-500">You can restore the account later from Users → Archived.</p>
+            <p>Are you sure you want to delete {user.fullName}?</p>
+            {records && <p className="text-slate-500">{user.fullName} has {records}.</p>}
           </>
         )}
       </div>

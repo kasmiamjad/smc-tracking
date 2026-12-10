@@ -329,7 +329,7 @@ export function UserDetailPage() {
               <ActionRow
                 icon={<Trash2 className="size-5 text-red-600" />}
                 title="Delete user"
-                text="Archives anyone with work history (timesheets kept); erases unused accounts. You'll see which before confirming."
+                text="Removes this user. They're signed out and can't sign in again."
                 action={
                   <Button variant="danger" size="sm" onClick={() => setDialog('delete')}>
                     Delete
