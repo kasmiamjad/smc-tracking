@@ -1,17 +1,19 @@
-import { ChevronLeft, ChevronRight, Search, UserPlus, Users } from 'lucide-react'
+import { ChevronLeft, ChevronRight, Search, Trash2, UserPlus, Users } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router'
 import { CreateUserModal } from '../components/CreateUserModal'
+import { DeleteUserDialog } from '../components/dialogs'
 import { Avatar, Button, Card, DepartmentTag, EmptyState, ErrorNotice, Input, LoadingBlock, PageHeader, RoleBadge, Select, UserStateBadge } from '../components/ui'
 import { useAuth } from '../lib/auth'
 import { formatRelative } from '../lib/format'
 import { useDepartments, useUsers, type UserFilters } from '../lib/queries'
-import type { Role, UserStatus } from '../lib/types'
+import type { Role, User, UserStatus } from '../lib/types'
 
 const PER_PAGE = 25
 
 export function UsersPage() {
-  const { isAdmin } = useAuth()
+  const { isAdmin, user: me } = useAuth()
+  const [deleting, setDeleting] = useState<User | null>(null)
   const navigate = useNavigate()
   const [params, setParams] = useSearchParams()
   const [search, setSearch] = useState(params.get('search') ?? '')
@@ -123,6 +125,7 @@ export function UsersPage() {
                   <th className="px-4 py-3">Role</th>
                   <th className="px-4 py-3">State</th>
                   <th className="px-4 py-3">Last sign-in</th>
+                  {isAdmin && <th className="w-12 px-4 py-3"><span className="sr-only">Actions</span></th>}
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
@@ -147,6 +150,21 @@ export function UsersPage() {
                       <UserStateBadge user={u} />
                     </td>
                     <td className="px-4 py-3 whitespace-nowrap text-slate-500">{formatRelative(u.lastLoginAt)}</td>
+                    {isAdmin && (
+                      <td className="px-4 py-2 text-right" onClick={(e) => e.stopPropagation()}>
+                        {u.id !== me?.id && !u.archivedAt && (
+                          <button
+                            type="button"
+                            title={`Delete ${u.fullName}`}
+                            aria-label={`Delete ${u.fullName}`}
+                            onClick={() => setDeleting(u)}
+                            className="rounded-md p-1.5 text-slate-400 hover:bg-red-50 hover:text-red-600 focus:outline-none focus-visible:ring-2 focus-visible:ring-red-500"
+                          >
+                            <Trash2 className="size-4" />
+                          </button>
+                        )}
+                      </td>
+                    )}
                   </tr>
                 ))}
               </tbody>
@@ -173,6 +191,7 @@ export function UsersPage() {
       </Card>
 
       <CreateUserModal open={creating} onClose={() => setCreating(false)} />
+      {deleting && <DeleteUserDialog key={deleting.id} user={deleting} open onClose={() => setDeleting(null)} onDone={() => setDeleting(null)} />}
     </>
   )
 }
