@@ -33,7 +33,8 @@ class UserDocument extends Model
 
     public function user(): BelongsTo
     {
-        return $this->belongsTo(User::class);
+        // Include archived users: their past records keep showing who they were.
+        return $this->belongsTo(User::class)->withTrashed();
     }
 
     public function uploader(): BelongsTo

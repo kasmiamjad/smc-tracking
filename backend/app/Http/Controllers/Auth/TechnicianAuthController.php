@@ -9,6 +9,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Resources\UserResource;
 use App\Models\User;
 use App\Rules\E164Phone;
+use App\Rules\PhoneAvailable;
 use App\Rules\SecurePin;
 use App\Services\AuthTokenService;
 use App\Services\DocumentStorage;
@@ -27,14 +28,14 @@ class TechnicianAuthController extends Controller
         $request->merge(['phone' => PhoneNumber::normalize($request->input('phone')) ?? $request->input('phone')]);
 
         $data = $request->validate([
-            'phone' => ['required', 'string', new E164Phone, Rule::unique('users', 'phone_number')],
+            'phone' => ['required', 'string', new E164Phone, new PhoneAvailable],
             'fullName' => ['required', 'string', 'min:2', 'max:150'],
             'pin' => ['required', new SecurePin],
             'departmentId' => ['nullable', 'uuid', Rule::exists('departments', 'id')],
             'documents' => ['sometimes', 'array', 'max:5'],
             'documents.*.file' => ['required', ...DocumentStorage::rules()],
             'documents.*.docType' => ['required', Rule::enum(DocumentType::class)],
-        ], ['phone.unique' => 'This phone number is already registered.']);
+        ]);
 
         $user = DB::transaction(function () use ($data, $request, $storage) {
             $user = User::create([

@@ -28,6 +28,7 @@ class UserResource extends JsonResource
             'approvedAt' => $this->approved_at?->toIso8601String(),
             'rejectionReason' => $this->rejection_reason,
             'lastLoginAt' => $this->last_login_at?->toIso8601String(),
+            'archivedAt' => $this->deleted_at?->toIso8601String(),
             'createdAt' => $this->created_at?->toIso8601String(),
             'documents' => UserDocumentResource::collection($this->whenLoaded('documents')),
         ];

@@ -50,7 +50,7 @@ Route::prefix('v1')->group(function () {
         Route::middleware('role:ADMIN,DISPATCHER')->prefix('admin')->group(function () {
             Route::get('users', [UserController::class, 'index']);
             Route::get('users/pending', [UserController::class, 'pending']);
-            Route::get('users/{user}', [UserController::class, 'show']);
+            Route::get('users/{user}', [UserController::class, 'show'])->withTrashed(); // archived profiles stay viewable
             Route::get('fleet/live', [FleetController::class, 'live']);
             Route::get('fleet/trail/{assignment}', [FleetController::class, 'trail']);
             Route::get('route-history', [FleetController::class, 'history']);
@@ -72,6 +72,9 @@ Route::prefix('v1')->group(function () {
                 Route::patch('users/{user}/block', [UserController::class, 'block']);
                 Route::post('users/{user}/reset-pin', [UserController::class, 'resetPin']);
                 Route::post('users/{user}/unlock', [UserController::class, 'unlock']);
+                Route::get('users/{user}/deletion-impact', [UserController::class, 'deletionImpact'])->withTrashed();
+                Route::delete('users/{user}', [UserController::class, 'destroy'])->withTrashed();
+                Route::post('users/{user}/restore', [UserController::class, 'restore'])->withTrashed();
                 Route::patch('documents/{document}/verification', [DocumentController::class, 'verify']);
             });
 

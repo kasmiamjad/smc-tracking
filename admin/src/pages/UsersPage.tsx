@@ -24,6 +24,7 @@ export function UsersPage() {
     role: (params.get('role') ?? '') as Role | '',
     departmentId: params.get('departmentId') ?? '',
     blocked: (params.get('blocked') ?? '') as UserFilters['blocked'],
+    archived: (params.get('archived') ?? '') as UserFilters['archived'],
     page: Number(params.get('page') ?? 1),
     perPage: PER_PAGE,
   }
@@ -48,7 +49,7 @@ export function UsersPage() {
   }, [search])
 
   const meta = users.data?.meta
-  const hasFilters = ['search', 'status', 'role', 'departmentId', 'blocked'].some((k) => params.get(k))
+  const hasFilters = ['search', 'status', 'role', 'departmentId', 'blocked', 'archived'].some((k) => params.get(k))
 
   return (
     <>
@@ -94,6 +95,10 @@ export function UsersPage() {
             <option value="">Any access</option>
             <option value="0">Not blocked</option>
             <option value="1">Blocked only</option>
+          </Select>
+          <Select value={filters.archived} onChange={(e) => setFilter('archived', e.target.value)} aria-label="Current or archived" className="w-auto">
+            <option value="">Current users</option>
+            <option value="1">Archived</option>
           </Select>
         </div>
 

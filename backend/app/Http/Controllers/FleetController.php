@@ -100,7 +100,7 @@ class FleetController extends Controller
             throw new ApiException('RANGE_TOO_LONG', 'Route history covers at most '.config('smc.routes.max_history_hours').' hours at a time.', 422);
         }
 
-        $user = User::with('department')->findOrFail($data['userId']);
+        $user = User::withTrashed()->with('department')->findOrFail($data['userId']); // archived technicians' history stays viewable
 
         return response()->json([
             'user' => [

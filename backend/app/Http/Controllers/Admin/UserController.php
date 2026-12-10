@@ -8,6 +8,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Resources\UserResource;
 use App\Models\User;
 use App\Rules\E164Phone;
+use App\Rules\PhoneAvailable;
 use App\Rules\SecurePin;
 use App\Services\AccountAdministration;
 use App\Support\PhoneNumber;
@@ -28,6 +29,7 @@ class UserController extends Controller
             'role' => ['nullable', Rule::enum(UserRole::class)],
             'departmentId' => ['nullable', 'uuid'],
             'blocked' => ['nullable', 'boolean'],
+            'archived' => ['nullable', 'boolean'], // 1 = only archived users; default hides them
             'search' => ['nullable', 'string', 'max:100'],
             'perPage' => ['nullable', 'integer', 'min:1', 'max:200'],
         ]);
@@ -38,6 +40,7 @@ class UserController extends Controller
             ->when($filters['role'] ?? null, fn ($q, $v) => $q->where('role', $v))
             ->when($filters['departmentId'] ?? null, fn ($q, $v) => $q->where('department_id', $v))
             ->when(isset($filters['blocked']), fn ($q) => $request->boolean('blocked') ? $q->whereNotNull('blocked_at') : $q->whereNull('blocked_at'))
+            ->when($request->boolean('archived'), fn ($q) => $q->onlyTrashed())
             ->when($filters['search'] ?? null, function ($q, $term) {
                 $like = '%'.addcslashes($term, '%_\\').'%';
                 $q->where(fn ($q) => $q->where('full_name', 'like', $like)->orWhere('phone_number', 'like', $like)->orWhere('email', 'like', $like));
@@ -80,10 +83,10 @@ class UserController extends Controller
                     'password' => ['required', Password::min(10)->letters()->numbers()],
                 ]
                 : [
-                    'phone' => ['required', 'string', new E164Phone, Rule::unique('users', 'phone_number')],
+                    'phone' => ['required', 'string', new E164Phone, new PhoneAvailable],
                     'pin' => ['nullable', new SecurePin],
                 ]),
-        ], ['phone.unique' => 'This phone number is already registered.']);
+        ]);
 
         $temporaryPin = null;
         $attributes = [
@@ -118,7 +121,7 @@ class UserController extends Controller
         $data = $request->validate([
             'fullName' => ['sometimes', 'string', 'min:2', 'max:150'],
             'departmentId' => ['sometimes', 'nullable', 'uuid', Rule::exists('departments', 'id')],
-            'phone' => ['sometimes', 'string', new E164Phone, Rule::unique('users', 'phone_number')->ignore($user->id)],
+            'phone' => ['sometimes', 'string', new E164Phone, new PhoneAvailable($user->id)],
         ]);
 
         $user->fill(array_filter([
@@ -174,5 +177,31 @@ class UserController extends Controller
         $this->accounts->unlock($user);
 
         return new UserResource($user);
+    }
+
+    /** What deleting would do (archive vs erase, and why it might be refused), for the confirm dialog. */
+    public function deletionImpact(Request $request, User $user): JsonResponse
+    {
+        return response()->json(['data' => $this->accounts->deletionImpact($user, $request->user())]);
+    }
+
+    /** Archive a user with history, or erase one without (see AccountAdministration::deletionImpact). */
+    public function destroy(Request $request, User $user): JsonResponse
+    {
+        $result = $this->accounts->delete($user, $request->user());
+
+        return response()->json([
+            'result' => $result,
+            'message' => $result === 'archived'
+                ? "{$user->full_name} was archived. Their past shifts and timesheets are kept."
+                : "{$user->full_name} was permanently deleted.",
+        ]);
+    }
+
+    public function restore(User $user): UserResource
+    {
+        $this->accounts->restore($user);
+
+        return new UserResource($user->load('department'));
     }
 }

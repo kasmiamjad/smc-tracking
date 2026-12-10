@@ -1,14 +1,14 @@
-import { ArrowLeft, Ban, Check, History, KeyRound, LockOpen, Pencil, ShieldCheck, X } from 'lucide-react'
+import { ArchiveRestore, ArrowLeft, Ban, Check, History, KeyRound, LockOpen, Pencil, ShieldCheck, Trash2, X } from 'lucide-react'
 import { useState, type FormEvent, type ReactNode } from 'react'
-import { Link, useParams } from 'react-router'
+import { Link, useNavigate, useParams } from 'react-router'
 import { DocumentList } from '../components/DocumentList'
-import { ReasonDialog, TemporaryPinDialog } from '../components/dialogs'
+import { DeleteUserDialog, ReasonDialog, TemporaryPinDialog } from '../components/dialogs'
 import { useToast } from '../components/toast'
 import { Avatar, Button, Card, DepartmentTag, ErrorNotice, Field, Input, LoadingBlock, Modal, RoleBadge, Select, UserStateBadge } from '../components/ui'
 import { ApiError } from '../lib/api'
 import { useAuth } from '../lib/auth'
 import { formatDateTime, formatRelative } from '../lib/format'
-import { useApproval, useBlock, useDepartments, useResetPin, useUnlock, useUpdateUser, useUser } from '../lib/queries'
+import { useApproval, useBlock, useDepartments, useResetPin, useRestoreUser, useUnlock, useUpdateUser, useUser } from '../lib/queries'
 import type { User } from '../lib/types'
 
 function Detail({ label, children }: { label: string; children: ReactNode }) {
@@ -108,7 +108,9 @@ export function UserDetailPage() {
   const toast = useToast()
 
   const [editing, setEditing] = useState(false)
-  const [dialog, setDialog] = useState<'reject' | 'block' | null>(null)
+  const [dialog, setDialog] = useState<'reject' | 'block' | 'delete' | null>(null)
+  const restore = useRestoreUser()
+  const navigate = useNavigate()
   const [tempPin, setTempPin] = useState<string | null>(null)
 
   if (query.isLoading) return <LoadingBlock />
@@ -123,6 +125,7 @@ export function UserDetailPage() {
   const user = query.data
   const isSelf = me?.id === user.id
   const isTech = user.role === 'TECHNICIAN'
+  const archived = user.archivedAt !== null
 
   return (
     <>
@@ -152,7 +155,7 @@ export function UserDetailPage() {
               Route history
             </Link>
           )}
-          {isAdmin && (
+          {isAdmin && !archived && (
             <div className="flex flex-wrap gap-2">
               {user.status === 'PENDING_APPROVAL' && (
                 <>
@@ -186,7 +189,13 @@ export function UserDetailPage() {
           )}
         </div>
 
-        {user.isBlocked && (
+        {archived && (
+          <div className="mt-4 rounded-lg bg-slate-100 px-4 py-3 text-sm text-slate-700 ring-1 ring-inset ring-slate-200">
+            Archived {formatDateTime(user.archivedAt)}. They can't sign in and are hidden from lists, the roster and the map. Their past shifts, timesheets and
+            routes are kept.
+          </div>
+        )}
+        {user.isBlocked && !archived && (
           <div className="mt-4 rounded-lg bg-red-50 px-4 py-3 text-sm text-red-800 ring-1 ring-inset ring-red-200">
             Blocked {formatDateTime(user.blockedAt)}
             {user.blockReason ? `: ${user.blockReason.replace(/[.!?]?$/, '.')}` : '.'} They can't sign in and all their sessions were ended.
@@ -221,12 +230,32 @@ export function UserDetailPage() {
 
           {isTech && (
             <Section title="Documents">
-              <DocumentList userId={user.id} documents={user.documents ?? []} />
+              <DocumentList userId={user.id} documents={user.documents ?? []} allowUpload={!archived} />
             </Section>
           )}
         </div>
 
-        {isAdmin && !isSelf && (
+        {isAdmin && !isSelf && archived && (
+          <Section title="Access">
+            <ActionRow
+              icon={<ArchiveRestore className="size-5 text-emerald-600" />}
+              title="Restore account"
+              text="Brings them back to user lists. They sign in with their existing PIN or password; shifts must be assigned again."
+              action={
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  loading={restore.isPending}
+                  onClick={() => restore.mutate(user.id, { onSuccess: () => toast.success(`${user.fullName} restored.`), onError: toast.error })}
+                >
+                  Restore
+                </Button>
+              }
+            />
+          </Section>
+        )}
+
+        {isAdmin && !isSelf && !archived && (
           <Section title="Access">
             <div className="space-y-4">
               {user.isLocked && (
@@ -296,12 +325,33 @@ export function UserDetailPage() {
                   }
                 />
               )}
+
+              <ActionRow
+                icon={<Trash2 className="size-5 text-red-600" />}
+                title="Delete user"
+                text="Archives anyone with work history (timesheets kept); erases unused accounts. You'll see which before confirming."
+                action={
+                  <Button variant="danger" size="sm" onClick={() => setDialog('delete')}>
+                    Delete
+                  </Button>
+                }
+              />
             </div>
           </Section>
         )}
       </div>
 
       <EditUserModal key={String(editing)} user={user} open={editing} onClose={() => setEditing(false)} />
+
+      <DeleteUserDialog
+        user={user}
+        open={dialog === 'delete'}
+        onClose={() => setDialog(null)}
+        onDone={(result) => {
+          setDialog(null)
+          if (result === 'deleted') navigate('/users', { replace: true })
+        }}
+      />
 
       <ReasonDialog
         open={dialog === 'reject'}

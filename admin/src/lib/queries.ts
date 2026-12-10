@@ -8,6 +8,8 @@ export interface UserFilters {
   role?: Role | ''
   departmentId?: string
   blocked?: '' | '0' | '1'
+  /** '1' lists only archived (deleted-with-history) users; default lists current users. */
+  archived?: '' | '1'
   page?: number
   perPage?: number
 }
@@ -79,6 +81,39 @@ export const useResetPin = () =>
   useUserMutation((id: string) => api.post<{ data: User; temporaryPin: string }>(`/admin/users/${id}/reset-pin`))
 
 export const useUnlock = () => useUserMutation((id: string) => api.post<{ data: User }>(`/admin/users/${id}/unlock`))
+
+export interface DeletionImpact {
+  mode: 'archive' | 'delete'
+  blockedBy: 'CANNOT_DELETE_SELF' | 'ALREADY_ARCHIVED' | 'USER_ON_SHIFT' | null
+  shiftsWorked: number
+  shiftsMissed: number
+  upcomingShifts: number
+  documents: number
+  actionsOnOthers: number
+}
+
+/** What deleting would do; fetched fresh each time the delete dialog opens. */
+export const useDeletionImpact = (id: string, enabled: boolean) =>
+  useQuery({
+    queryKey: ['users', id, 'deletion-impact'],
+    queryFn: () => api.get<{ data: DeletionImpact }>(`/admin/users/${id}/deletion-impact`).then((r) => r.data),
+    enabled,
+    staleTime: 0,
+    gcTime: 0,
+  })
+
+/** Deleting removes upcoming shifts and the live pin, so rosters and the map refresh too. */
+export function useDeleteUser() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (id: string) => api.delete<{ result: 'archived' | 'deleted'; message: string }>(`/admin/users/${id}`),
+    onSuccess: () => {
+      for (const key of ['users', 'roster', 'fleet']) qc.invalidateQueries({ queryKey: [key] })
+    },
+  })
+}
+
+export const useRestoreUser = () => useUserMutation((id: string) => api.post<{ data: User }>(`/admin/users/${id}/restore`))
 
 export const useUpdateUser = () =>
   useUserMutation((v: { id: string; fullName?: string; phone?: string; departmentId?: string | null }) => {

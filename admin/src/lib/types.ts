@@ -43,6 +43,8 @@ export interface User {
   approvedAt: string | null
   rejectionReason: string | null
   lastLoginAt: string | null
+  /** Set when the user was deleted but kept for their history (they can't sign in). */
+  archivedAt: string | null
   createdAt: string
   documents?: UserDocument[]
 }

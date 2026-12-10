@@ -13,6 +13,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
+use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Laravel\Sanctum\HasApiTokens;
@@ -22,7 +23,7 @@ use Laravel\Sanctum\HasApiTokens;
 class User extends Authenticatable
 {
     /** @use HasFactory<UserFactory> */
-    use HasApiTokens, HasFactory, HasUuids, Notifiable;
+    use HasApiTokens, HasFactory, HasUuids, Notifiable, SoftDeletes;
 
     protected $attributes = ['must_change_pin' => false, 'failed_login_attempts' => 0];
 
@@ -38,6 +39,7 @@ class User extends Authenticatable
             'blocked_at' => 'datetime',
             'locked_at' => 'datetime',
             'last_login_at' => 'datetime',
+            'deleted_at' => 'datetime',
         ];
     }
 
@@ -76,10 +78,16 @@ class User extends Authenticatable
         return $this->locked_at !== null;
     }
 
+    /** Soft-deleted: hidden and unable to sign in, history kept. */
+    public function isArchived(): bool
+    {
+        return $this->deleted_at !== null;
+    }
+
     /** May this user hold a session right now? */
     public function canAuthenticate(): bool
     {
-        return $this->status === UserStatus::Active && ! $this->isBlocked() && ! $this->isLocked();
+        return $this->status === UserStatus::Active && ! $this->isBlocked() && ! $this->isLocked() && ! $this->isArchived();
     }
 
     public function scopeTechnicians(Builder $query): void

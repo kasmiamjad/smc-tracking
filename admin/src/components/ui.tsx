@@ -105,6 +105,7 @@ export function Badge({ tone = 'gray', children }: { tone?: Tone; children: Reac
 
 /** The single most important state of an account. */
 export function UserStateBadge({ user }: { user: User }) {
+  if (user.archivedAt) return <Badge tone="gray">Archived</Badge>
   if (user.isBlocked) return <Badge tone="red">Blocked</Badge>
   if (user.isLocked) return <Badge tone="amber">Locked</Badge>
   if (user.status === 'PENDING_APPROVAL') return <Badge tone="amber">Pending approval</Badge>

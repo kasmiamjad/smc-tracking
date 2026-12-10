@@ -30,6 +30,7 @@ The build output **is committed**, because the server has no Node.js. Rebuild an
 | Approvals: approve / reject with reason, document previews | ✓ | view only |
 | Users: search, filter, add technician / dispatcher / admin | ✓ | view only |
 | User profile: edit, block / unblock, reset PIN, unlock, documents | ✓ | view only |
+| Delete user: archives anyone with history (hidden, can't sign in, timesheets kept, restorable from Users → Archived); erases unused accounts | ✓ | — |
 | Departments: name and map color | ✓ | view only |
 | Dashboard "On shift now": live list from GPS pings (every 5 s) | ✓ | ✓ |
 | Shifts: templates (times, days, active) | ✓ | view only |
