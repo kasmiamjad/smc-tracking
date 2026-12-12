@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { KeyboardAvoidingView, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native'
+import { Image, KeyboardAvoidingView, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native'
 import { DEFAULT_COUNTRY_CODE } from '../config'
 import { api, ApiError, OfflineError, publicRequest } from '../lib/api'
 import { useAuth } from '../lib/auth'
@@ -44,9 +44,7 @@ function Screen({ children }: { children: React.ReactNode }) {
 function Brand({ subtitle }: { subtitle: string }) {
   return (
     <View style={styles.brand}>
-      <View style={styles.logo}>
-        <Text style={styles.logoText}>SMC</Text>
-      </View>
+      <Image source={require('../../assets/logo-mark.png')} style={styles.logo} resizeMode="contain" accessibilityLabel="Saudi Motorsport" />
       <Text style={styles.title}>SMC Field Ops</Text>
       <Text style={styles.subtitle}>{subtitle}</Text>
     </View>
@@ -211,8 +209,7 @@ export function ChangePinScreen() {
 const styles = StyleSheet.create({
   scroll: { flexGrow: 1, justifyContent: 'center', padding: 24 },
   brand: { alignItems: 'center', marginBottom: 28 },
-  logo: { width: 64, height: 64, borderRadius: 18, backgroundColor: colors.brand, alignItems: 'center', justifyContent: 'center' },
-  logoText: { color: colors.white, fontWeight: '800', fontSize: 18 },
+  logo: { width: 84, height: 84 },
   title: { marginTop: 14, fontSize: 24, fontWeight: '700', color: colors.text },
   subtitle: { marginTop: 4, fontSize: 15, color: colors.muted, textAlign: 'center' },
   link: { alignItems: 'center', paddingVertical: 16 },

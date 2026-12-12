@@ -2,9 +2,10 @@ import type { ReactNode } from 'react'
 import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View, type PressableProps, type TextInputProps, type ViewStyle } from 'react-native'
 
 export const colors = {
-  brand: '#1D4ED8',
-  brandDark: '#1E3A8A',
-  brandSoft: '#EFF6FF',
+  // Saudi Motorsport brand greens (same as the Effedo WMS app).
+  brand: '#1A5A47',
+  brandDark: '#0D3D2A',
+  brandSoft: '#E8F2EE',
   text: '#0F172A',
   muted: '#64748B',
   border: '#CBD5E1',

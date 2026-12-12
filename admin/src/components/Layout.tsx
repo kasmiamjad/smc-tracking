@@ -48,7 +48,7 @@ function NavItems({ onNavigate }: { onNavigate?: () => void }) {
 function Brand() {
   return (
     <div className="flex items-center gap-2.5 px-3">
-      <img src="/admin/favicon.svg" alt="" className="size-8" />
+      <img src="/admin/logo-mark.png" alt="Saudi Motorsport" className="size-9 object-contain" />
       <div className="leading-tight">
         <p className="text-sm font-semibold text-slate-900">SMC Field Ops</p>
         <p className="text-xs text-slate-500">Operations console</p>
@@ -63,7 +63,7 @@ function UserFooter() {
 
   return (
     <div className="flex items-center gap-3 border-t border-slate-200 px-3 pt-4">
-      <Avatar name={user.fullName} color="#1d4ed8" />
+      <Avatar name={user.fullName} color="#1a5a47" />
       <div className="min-w-0 flex-1">
         <p className="truncate text-sm font-medium text-slate-900">{user.fullName}</p>
         <RoleBadge role={user.role} />

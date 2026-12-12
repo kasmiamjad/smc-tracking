@@ -12,16 +12,16 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   ...config,
   name: 'SMC Field Ops',
   slug: 'smc-field-ops',
-  version: '0.1.1',
+  version: '0.1.2',
   orientation: 'portrait',
   icon: './assets/icon.png',
   userInterfaceStyle: 'light',
   android: {
     // Permanent once published to Google Play; change it before the first store upload if needed.
     package: 'app.effedo.smcfieldops',
-    versionCode: 2,
+    versionCode: 3,
     adaptiveIcon: {
-      backgroundColor: '#1D4ED8',
+      backgroundColor: '#1A5A47',
       foregroundImage: './assets/android-icon-foreground.png',
       backgroundImage: './assets/android-icon-background.png',
       monochromeImage: './assets/android-icon-monochrome.png',
@@ -46,6 +46,11 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
         isAndroidForegroundServiceEnabled: true,
         locationAlwaysAndWhenInUsePermission: 'SMC Field Ops shares your location with dispatch only while you are checked in to a shift.',
       },
+    ],
+    [
+      // White Saudi Motorsport logo on brand green (assets/splash-icon.png).
+      'expo-splash-screen',
+      { image: './assets/splash-icon.png', imageWidth: 240, resizeMode: 'contain', backgroundColor: '#1A5A47' },
     ],
     'expo-secure-store',
     'expo-sqlite',

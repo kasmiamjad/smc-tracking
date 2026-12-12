@@ -2,11 +2,12 @@
 
 @theme {
   --font-sans: 'Inter', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
-  --color-brand-50: #eff6ff;
-  --color-brand-100: #dbeafe;
-  --color-brand-500: #3b82f6;
-  --color-brand-600: #2563eb;
-  --color-brand-700: #1d4ed8;
+  /* Saudi Motorsport greens (same as the mobile app and Effedo WMS). */
+  --color-brand-50: #e8f2ee;
+  --color-brand-100: #cfe5dc;
+  --color-brand-500: #2d8659;
+  --color-brand-600: #1a5a47;
+  --color-brand-700: #0d3d2a;
 }
 
 html,

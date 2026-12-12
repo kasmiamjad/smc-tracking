@@ -27,7 +27,7 @@ function taskOptions(mode: Mode): Location.LocationTaskOptions {
     foregroundService: {
       notificationTitle: 'Shift active: location sharing on',
       notificationBody: 'Dispatch can see your location until you check out.',
-      notificationColor: '#1D4ED8',
+      notificationColor: '#1A5A47',
       killServiceOnDestroy: false,
     },
   }
