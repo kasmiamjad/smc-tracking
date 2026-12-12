@@ -1,10 +1,10 @@
 import * as Location from 'expo-location'
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { Alert, AppState, Linking, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native'
+import { Alert, AppState, Linking, Platform, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { api, ApiError, OfflineError } from '../lib/api'
 import { useAuth } from '../lib/auth'
-import { currentPosition, ensureLocationPermission, flushQueue, startTracking, stopTracking, trackingStatus, type PermissionProblem } from '../lib/tracking'
+import { canTrack, currentPosition, ensureLocationPermission, flushQueue, hasAlwaysPermission, startTracking, stopTracking, trackingStatus, type PermissionProblem } from '../lib/tracking'
 import type { Assignment, MyShifts, User } from '../lib/types'
 import { Button, Card, colors, Notice } from '../ui'
 
@@ -16,11 +16,22 @@ function elapsed(since: string, now: number): string {
   return `${Math.floor(s / 3600)}h ${String(Math.floor((s % 3600) / 60)).padStart(2, '0')}m`
 }
 
-const PERMISSION_HELP: Record<PermissionProblem, string> = {
-  SERVICES_OFF: 'Location is turned off on this phone. Turn it on in quick settings, then try again.',
-  FOREGROUND_DENIED: 'Location permission is needed to check in. Allow it in Settings → Apps → SMC Field Ops → Permissions.',
-  BACKGROUND_DENIED: 'Choose "Allow all the time" for location, so your position keeps updating while the phone is in your pocket. Settings → Apps → SMC Field Ops → Permissions → Location.',
-}
+const PERMISSION_HELP: Record<PermissionProblem, string> =
+  Platform.OS === 'ios'
+    ? {
+        SERVICES_OFF: 'Location Services are off. Turn them on in Settings → Privacy & Security → Location Services, then try again.',
+        FOREGROUND_DENIED: 'Location permission is needed to check in. Open Settings → SMC Field Ops → Location and choose "Always" (or "While Using the App").',
+        BACKGROUND_DENIED: 'Location permission is needed to check in. Open Settings → SMC Field Ops → Location and choose "Always".',
+      }
+    : {
+        SERVICES_OFF: 'Location is turned off on this phone. Turn it on in quick settings, then try again.',
+        FOREGROUND_DENIED: 'Location permission is needed to check in. Allow it in Settings → Apps → SMC Field Ops → Permissions.',
+        BACKGROUND_DENIED: 'Choose "Allow all the time" for location, so your position keeps updating while the phone is in your pocket. Settings → Apps → SMC Field Ops → Permissions → Location.',
+      }
+
+/** iPhone only: tracking works with "While Using", but "Always" survives the app being swiped away. */
+const IOS_ALWAYS_TIP =
+  'Checked in. For reliable tracking set location to "Always" (Settings → SMC Field Ops → Location → Always), and don\'t swipe the app away while on shift.'
 
 function errorText(e: unknown): string {
   if (e instanceof OfflineError) return 'No connection. Try again when you have signal.'
@@ -48,8 +59,7 @@ export function HomeScreen({ user }: { user: User }) {
       // Keep the phone in step with the server: track exactly while checked in.
       const running = (await trackingStatus()).running
       if (res.active && !running) {
-        const bg = await Location.getBackgroundPermissionsAsync()
-        if (bg.status === 'granted') await startTracking(res.active.id)
+        if (await canTrack()) await startTracking(res.active.id)
         else setMessage({ tone: 'red', text: PERMISSION_HELP.BACKGROUND_DENIED, settings: true })
       } else if (!res.active && running) {
         await stopTracking() // checked out elsewhere, or auto-checked-out by the server
@@ -91,7 +101,9 @@ export function HomeScreen({ user }: { user: User }) {
       const location = await currentPosition()
       const res = await api.post<{ data: Assignment }>('/shifts/check-in', { assignmentId: a.id, location })
       await startTracking(a.id)
-      setMessage(res.data.checkInOutsideZone ? { tone: 'amber', text: "Checked in. You're outside this shift's work zone, so dispatch has been shown that." } : { tone: 'green', text: 'Checked in. Location sharing is on.' })
+      if (res.data.checkInOutsideZone) setMessage({ tone: 'amber', text: "Checked in. You're outside this shift's work zone, so dispatch has been shown that." })
+      else if (Platform.OS === 'ios' && !(await hasAlwaysPermission())) setMessage({ tone: 'amber', text: IOS_ALWAYS_TIP, settings: true })
+      else setMessage({ tone: 'green', text: 'Checked in. Location sharing is on.' })
       await load()
     } catch (e) {
       setMessage({ tone: 'red', text: e instanceof ApiError && e.code === 'TOO_EARLY' ? `Too early: ${e.message}` : errorText(e) })

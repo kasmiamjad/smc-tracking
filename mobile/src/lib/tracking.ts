@@ -1,6 +1,7 @@
 import * as Battery from 'expo-battery'
 import * as Location from 'expo-location'
 import * as TaskManager from 'expo-task-manager'
+import { Platform } from 'react-native'
 import { TRACKING } from '../config'
 import { api, ApiError, OfflineError } from './api'
 import { enqueuePings, getKv, peekPings, queuedCount, removePings, setKv, type Ping } from './db'
@@ -10,7 +11,9 @@ import { enqueuePings, getKv, peekPings, queuedCount, removePings, setKv, type P
  *
  * While checked in, Android runs a foreground service (persistent
  * notification) that delivers fixes every 4s while moving, backing off to
- * 15s after 2 minutes stationary. Every fix is queued in SQLite first and
+ * 15s after 2 minutes stationary. iOS ignores the interval and delivers
+ * about one fix a second, so there the fixes are batched by the OS
+ * (deferredUpdatesInterval) and thinned to the same 4s / 15s rhythm here. Every fix is queued in SQLite first and
  * then uploaded in batches, so nothing is lost without signal. Tracking
  * stops at check-out; nothing is recorded off shift (spec 6.2).
  */
@@ -18,12 +21,21 @@ export const LOCATION_TASK = 'smc-location-tracking'
 
 type Mode = 'moving' | 'stationary'
 
+const isIos = Platform.OS === 'ios'
+
+const intervalFor = (mode: Mode) => (mode === 'moving' ? TRACKING.movingIntervalMs : TRACKING.stationaryIntervalMs)
+
 function taskOptions(mode: Mode): Location.LocationTaskOptions {
   return {
     accuracy: Location.Accuracy.High,
-    timeInterval: mode === 'moving' ? TRACKING.movingIntervalMs : TRACKING.stationaryIntervalMs,
+    timeInterval: intervalFor(mode),
     distanceInterval: 0,
     pausesUpdatesAutomatically: false,
+    // iOS: blue status-bar pill while tracking (also lets "While Using" permission track in the background),
+    // and hand fixes to JS in batches instead of waking it every second.
+    showsBackgroundLocationIndicator: true,
+    activityType: Location.ActivityType.Other,
+    ...(isIos ? { deferredUpdatesInterval: intervalFor(mode) } : {}),
     foregroundService: {
       notificationTitle: 'Shift active: location sharing on',
       notificationBody: 'Dispatch can see your location until you check out.',
@@ -63,6 +75,24 @@ function metresBetween(a: { latitude: number; longitude: number }, b: { latitude
   const rad = Math.PI / 180
   const h = Math.sin(((b.latitude - a.latitude) * rad) / 2) ** 2 + Math.cos(a.latitude * rad) * Math.cos(b.latitude * rad) * Math.sin(((b.longitude - a.longitude) * rad) / 2) ** 2
   return 2 * 6_371_000 * Math.asin(Math.sqrt(h))
+}
+
+/**
+ * iOS only: keep one fix per tracking interval (4s moving, 15s stationary).
+ * Android already delivers at that rate, so its fixes pass through untouched.
+ */
+async function thinFixes(locations: Location.LocationObject[]): Promise<Location.LocationObject[]> {
+  if (!isIos) return locations
+  const mode = ((await getKv('mode')) as Mode | null) ?? 'moving'
+  const gap = intervalFor(mode) - 500 // a little slack so a 3.9s gap isn't skipped
+  let last = Number((await getKv('lastKeptAt')) ?? 0)
+  const kept = locations.filter((l) => {
+    if (l.timestamp - last < gap) return false
+    last = l.timestamp
+    return true
+  })
+  await setKv('lastKeptAt', String(last))
+  return kept
 }
 
 /**
@@ -136,8 +166,9 @@ export function flushQueue(): Promise<void> {
   return flushing
 }
 
-// Must be defined at module load (imported from index.ts) so Android can
-// deliver fixes even when the app's UI isn't running.
+// Must be defined at module load (imported from index.ts) so the OS can
+// deliver fixes even when the app's UI isn't running (and, on iOS, after it
+// relaunches the app in the background).
 TaskManager.defineTask<{ locations: Location.LocationObject[] }>(LOCATION_TASK, async ({ data, error }) => {
   if (error || !data?.locations?.length) return
   if (!(await getKv('assignmentId'))) {
@@ -145,10 +176,12 @@ TaskManager.defineTask<{ locations: Location.LocationObject[] }>(LOCATION_TASK, 
     await stopTracking()
     return
   }
+  const locations = await thinFixes(data.locations)
+  if (!locations.length) return
   const battery = await readBattery()
-  const speeds = await measureSpeeds(data.locations)
+  const speeds = await measureSpeeds(locations)
   // Send the best speed we have, so the server's moving/stationary timesheet figures work on every phone.
-  await enqueuePings(data.locations.map((l, i) => ({ ...toPing(l, battery), speed: speeds[i] ?? null })))
+  await enqueuePings(locations.map((l, i) => ({ ...toPing(l, battery), speed: speeds[i] ?? null })))
   await adaptInterval(speeds)
   await flushQueue()
 })
@@ -157,14 +190,32 @@ TaskManager.defineTask<{ locations: Location.LocationObject[] }>(LOCATION_TASK, 
 
 export type PermissionProblem = 'FOREGROUND_DENIED' | 'BACKGROUND_DENIED' | 'SERVICES_OFF'
 
-/** Ask for "while using" then "all the time" location. Returns a problem, or null when ready. */
+/**
+ * Ask for "while using" then "all the time" location. Returns a problem, or null when ready.
+ *
+ * Android needs "all the time" to track from the foreground service. iOS can
+ * track in the background with "While Using" (blue status-bar pill) as long
+ * as the app isn't swiped away, so there only "while using" is required and
+ * "Always" is a recommendation (see hasAlwaysPermission).
+ */
 export async function ensureLocationPermission(): Promise<PermissionProblem | null> {
   if (!(await Location.hasServicesEnabledAsync())) return 'SERVICES_OFF'
   const fg = await Location.requestForegroundPermissionsAsync()
   if (fg.status !== 'granted') return 'FOREGROUND_DENIED'
   const bg = await Location.requestBackgroundPermissionsAsync()
-  if (bg.status !== 'granted') return 'BACKGROUND_DENIED'
+  if (bg.status !== 'granted' && !isIos) return 'BACKGROUND_DENIED'
   return null
+}
+
+/** Whether the phone already allows the tracking this platform needs (no prompts shown). */
+export async function canTrack(): Promise<boolean> {
+  const p = isIos ? await Location.getForegroundPermissionsAsync() : await Location.getBackgroundPermissionsAsync()
+  return p.status === 'granted'
+}
+
+/** iOS: "Always" lets tracking restart by itself after the app is swiped away. */
+export async function hasAlwaysPermission(): Promise<boolean> {
+  return (await Location.getBackgroundPermissionsAsync()).status === 'granted'
 }
 
 export async function currentPosition(): Promise<{ lat: number; lng: number }> {
@@ -175,6 +226,7 @@ export async function currentPosition(): Promise<{ lat: number; lng: number }> {
 export async function startTracking(assignmentId: string): Promise<void> {
   await setKv('assignmentId', assignmentId)
   await setKv('lastFix', null)
+  await setKv('lastKeptAt', null)
   await setKv('mode', 'moving')
   await setKv('lastMovingAt', String(Date.now()))
   await Location.startLocationUpdatesAsync(LOCATION_TASK, taskOptions('moving'))

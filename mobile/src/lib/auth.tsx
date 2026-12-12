@@ -1,5 +1,6 @@
 import * as Device from 'expo-device'
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react'
+import { Platform } from 'react-native'
 import { api, ApiError, OfflineError, onSessionEnded, publicRequest, readTokens, saveTokens, type TokenPair } from './api'
 import { stopTracking } from './tracking'
 import type { User } from './types'
@@ -64,7 +65,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   )
 
   const login = useCallback(async (phone: string, pin: string) => {
-    const deviceName = [Device.manufacturer, Device.modelName].filter(Boolean).join(' ') || 'Android'
+    const deviceName = [Device.manufacturer, Device.modelName].filter(Boolean).join(' ') || (Platform.OS === 'ios' ? 'iPhone' : 'Android')
     const res = await publicRequest<TokenPair & { user: User }>('POST', '/auth/login-pin', { phone, pin, deviceName })
     await saveTokens({ token: res.token, refreshToken: res.refreshToken })
     setState({ status: 'signedIn', user: res.user })

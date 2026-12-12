@@ -16,6 +16,16 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   orientation: 'portrait',
   icon: './assets/icon.png',
   userInterfaceStyle: 'light',
+  ios: {
+    // Permanent once the app is created in App Store Connect.
+    bundleIdentifier: 'app.effedo.smcfieldops',
+    buildNumber: '1',
+    supportsTablet: false,
+    infoPlist: {
+      // Only HTTPS to our own API; no export-compliance paperwork needed.
+      ITSAppUsesNonExemptEncryption: false,
+    },
+  },
   android: {
     // Permanent once published to Google Play; change it before the first store upload if needed.
     package: 'app.effedo.smcfieldops',
@@ -44,7 +54,12 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
       {
         isAndroidBackgroundLocationEnabled: true,
         isAndroidForegroundServiceEnabled: true,
-        locationAlwaysAndWhenInUsePermission: 'SMC Field Ops shares your location with dispatch only while you are checked in to a shift.',
+        // iOS: "location" background mode, plus the texts shown in the permission prompts (Apple reviews these).
+        isIosBackgroundLocationEnabled: true,
+        locationWhenInUsePermission: 'SMC Field Ops shares your location with dispatch only while you are checked in to a shift.',
+        locationAlwaysAndWhenInUsePermission:
+          'Choose "Always" so your location keeps updating while you are checked in, even with the phone locked or the app closed. Nothing is shared outside your shifts.',
+        locationAlwaysPermission: 'SMC Field Ops shares your location with dispatch only while you are checked in to a shift.',
       },
     ],
     [
